@@ -65,7 +65,12 @@ class MainActivity : ComponentActivity() {
                 surface = androidx.compose.ui.graphics.Color(0xFF1E2227), surfaceContainer = androidx.compose.ui.graphics.Color(0xFF242930),
                 background = androidx.compose.ui.graphics.Color(0xFF181B1F))
                 else androidx.compose.material3.lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF2A6FC9))
-            androidx.compose.material3.MaterialTheme(colorScheme = scheme) { Shell(app) }
+            androidx.compose.material3.MaterialTheme(colorScheme = scheme) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides
+                        if (Language.current == "fa") androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+                ) { Shell(app) }
+            }
         }
     }
 }
