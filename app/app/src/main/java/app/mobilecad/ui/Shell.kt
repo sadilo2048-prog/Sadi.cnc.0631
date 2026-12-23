@@ -282,6 +282,8 @@ fun Shell(app: AppState) {
                 confirmButton = { TextButton({ app.textPrompt = null; tp.onAccept(txt) }) { Text(tr("OK")) } },
                 dismissButton = { TextButton({ app.textPrompt = null }) { Text(tr("Cancel")) } }) }
         if (stage && app.inputHelp) InputHelpDialog(app)
+        if (stage && app.languageDialog) LanguageDialog(app)
+        if (stage && app.handbook) HandbookDialog(app)
         if (stage) app.imageView?.let { bmp -> AppDialog(onDismissRequest = { app.imageView = null }, confirmButton = { TextButton({ app.imageView = null }) { Text(tr("Close")) } },
             title = { Text(tr("Image %1×%2", bmp.width, bmp.height)) },
             text = { var sc by remember(bmp) { mutableStateOf(1f) }; var off by remember(bmp) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
