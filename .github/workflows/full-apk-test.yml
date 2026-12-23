@@ -1,0 +1,83 @@
+name: Full bundled APK feasibility test
+
+on:
+  push:
+    branches:
+      - work/sadi-cnc-0631
+    paths:
+      - ".github/workflows/full-apk-test.yml"
+      - "app/**"
+      - "engine/**"
+      - "fdroid/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-apk-test-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-arm64:
+    name: Build complete ARM64 APK (native engine + app)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Checkout isolated development branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Show available runner resources
+        run: |
+          echo "=== Disk before build ==="
+          df -h
+          echo "=== Memory ==="
+          free -h
+          echo "=== CPU ==="
+          nproc
+
+      - name: Build the pinned F-Droid Android build environment
+        run: docker build --pull -t sadi-cnc-fdroid-build fdroid
+
+      - name: Build complete native engine and bundled APK
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/fcdeps"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -v "$RUNNER_TEMP/fcdeps:/fcdeps" \
+            -w /work \
+            -e FCDEPS=/fcdeps \
+            -e ANDROID_HOME=/opt/android-sdk \
+            -e ANDROID_NDK=/opt/android-sdk/ndk/29.0.14206865 \
+            sadi-cnc-fdroid-build \
+            bash -lc '
+              set -euo pipefail
+              echo "=== Android SDK / NDK ==="
+              echo "ANDROID_HOME=$ANDROID_HOME"
+              ls -la "$ANDROID_HOME"
+              sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1"
+              echo "=== Build complete ARM64 runtime ==="
+              engine/build_all.sh arm64-v8a
+              echo "=== Build bundled release APK ==="
+              sed -i -e "/REQUEST_INSTALL_PACKAGES/d" app/app/src/main/AndroidManifest.xml
+              cd app
+              ./gradlew --no-daemon :app:assembleArm64Release
+              mkdir -p /work/build-output
+              cp app/build/outputs/apk/arm64/release/*.apk /work/build-output/
+              sha256sum /work/build-output/*.apk
+            ' 2>&1 | tee "$RUNNER_TEMP/full-build.log"
+
+      - name: Upload APK and build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadi-cnc-0631-full-arm64-build
+          path: |
+            build-output/*.apk
+            ${{ runner.temp }}/full-build.log
+          if-no-files-found: warn
+          retention-days: 14
