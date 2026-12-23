@@ -24,6 +24,8 @@ object MainMenu {
 
     /** Help ▸ Keyboard and mouse (the app's own entry). */
     const val INPUT_HELP = "MobileCAD_KeyboardMouse"
+    const val INPUT_LANGUAGE = "Sadi_Language"
+    const val HANDBOOK = "Sadi_Handbook"
 
     val bar: List<MenuNode.Sub> = listOf(
         sub("File", "Std_New", "Std_Open", "Std_RecentFiles", "-", "Std_Save", "Std_SaveAs", "Std_SaveCopy", "Std_SaveAll", "Std_Revert", "-",
@@ -53,7 +55,7 @@ object MainMenu {
         sub("Macro", "Std_DlgMacroExecute", "-", "Std_DlgMacroExecuteDirect"),
         // FreeCAD's documentation and community; not its bug tracker / developer handbook, which are for FreeCAD itself
         sub("Help", "Std_FreeCADUserHub", "Std_FreeCADForum", "Std_PythonHelp", "-",
-            "Std_FreeCADWebsite", "Std_FreeCADDonation", "Std_OnlineHelp", "Std_OnlineHelpWebsite", "-", INPUT_HELP, "Std_About"),
+            "Std_FreeCADWebsite", "Std_FreeCADDonation", "Std_OnlineHelp", "Std_OnlineHelpWebsite", "-", INPUT_HELP, INPUT_LANGUAGE, HANDBOOK, "Std_About"),
     )
 
     /** Every command id the menu shows (for the reachability check). */
@@ -73,10 +75,12 @@ fun MainMenuDropdown(app: AppState, expanded: Boolean, onDismiss: () -> Unit) {
                 is MenuNode.Sub -> DropdownMenuItem({ Text(tr(n.title)) }, { path = path + n }, trailingIcon = { Icon(Icons.Default.ChevronRight, null) })
                 is MenuNode.Cmd -> if (n.id == MainMenu.INPUT_HELP) DropdownMenuItem({ Text(tr("Keyboard and mouse"), fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.inputHelp = true },
                         leadingIcon = { Spacer(Modifier.size(20.dp)) })
+                else if (n.id == MainMenu.INPUT_LANGUAGE) DropdownMenuItem({ Text("زبان برنامه", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.languageDialog = true })
+                else if (n.id == MainMenu.HANDBOOK) DropdownMenuItem({ Text("دفترچه آموزش", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.handbook = true })
                 else if (n.id !in StdCommands.notApplicable) {
                     val c = app.catalog.cmd(n.id); val ok = MobileCommands.available(n.id)
                     // the desktop shows each command's shortcut beside it
-                    DropdownMenuItem({ Text(c?.label?.replace("&", "") ?: n.id, fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.run(n.id) }, enabled = ok,
+                    DropdownMenuItem({ Text(Language.commandLabel(n.id, c?.label?.replace("&", "") ?: n.id), fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.run(n.id) }, enabled = ok,
                         trailingIcon = c?.accel?.takeIf { it.isNotBlank() && ok }?.let { a -> { Text(a, fontSize = 12.sp, color = OS.Aluminum) } },
                         leadingIcon = { app.catalog.icon(c?.icon)?.let { androidx.compose.foundation.Image(it, null, Modifier.size(20.dp)) } ?: Spacer(Modifier.size(20.dp)) })
                 }
@@ -114,4 +118,56 @@ fun InputHelpDialog(app: AppState) {
                     .sortedBy { it.first.lowercase() }.forEach { (label, keys) -> row(keys, label) }
             }
         })
+}
+
+
+/** App language chooser. The selected language is persisted and applied immediately. */
+@Composable
+fun LanguageDialog(app: AppState) {
+    AlertDialog(
+        onDismissRequest = { app.languageDialog = false },
+        title = { Text("زبان برنامه") },
+        text = {
+            Column {
+                listOf("" to "زبان دستگاه", "en" to "English", "fa" to "فارسی", "zh-Hans" to "简体中文").forEach { (code, label) ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        app.languageDialog = false
+                        app.setLanguage(code)
+                    }.padding(vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = app.languageChoice() == code, onClick = {
+                            app.languageDialog = false
+                            app.setLanguage(code)
+                        })
+                        Text(label, Modifier.padding(start = 10.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ app.languageDialog = false }) { Text("بستن") } }
+    )
+}
+
+/** First built-in learning page: safe CAD workflow and a controller-family reference. */
+@Composable
+fun HandbookDialog(app: AppState) {
+    AlertDialog(
+        onDismissRequest = { app.handbook = false },
+        title = { Text("دفترچه آموزش Sadi.cnc.0631") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                @Composable fun section(title: String, body: String) {
+                    Text(title, color = OS.Primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    Text(body, color = OS.Navy, fontSize = 13.sp)
+                }
+                section("۱. شروع کار", "از منوی File یک سند جدید بسازید یا فایل CAD را باز کنید. برای مدل‌های سه‌بعدی از قالب‌های STEP، IGES و فرمت‌های پشتیبانی‌شده موتور استفاده کنید. پیش از ویرایش، یک نسخه جداگانه ذخیره کنید.")
+                section("۲. طراحی دوبعدی", "در محیط Sketch صفحه یا صفحه مرجع را انتخاب کنید، هندسه را ترسیم کنید و با قیدهای اندازه و هندسی آن را مقید کنید. برای تبدیل پروفیل بسته به حجم، از عملیات Pad یا Extrude استفاده می‌شود؛ ضخامت و واحدها را کنترل کنید.")
+                section("۳. تبدیل نقشه تصویر به مدل", "تصویر PNG یا JPG به‌تنهایی مدل CAD دقیق نیست. ابتدا تصویر را وارد کنید، مقیاس را با یک اندازه معلوم تنظیم کنید، خطوط را به هندسه برداری تبدیل و پروفیل‌ها را پاک‌سازی کنید؛ سپس پروفیل بسته را به حجم تبدیل کنید. این قابلیت به‌صورت مرحله‌ای توسعه داده می‌شود و در این نسخه هنوز تبدیل خودکار کامل فعال نیست.")
+                section("۴. مسیر ابزار و G-code", "برای ماشین‌کاری باید هندسه، خام‌کار، ابزار، مبدا قطعه، عمق برش، پیشروی و دور اسپیندل تعریف شود. سپس مسیر ابزار شبیه‌سازی و با پست‌پروسسور دقیق کنترلر خروجی گرفته شود. فایل G-code این برنامه تا زمان تأیید پست‌پروسسور و شبیه‌سازی، فقط برای بررسی است و نباید مستقیم روی ماشین اجرا شود.")
+                section("۵. خانواده کنترلرهای زیمنس", "SINUMERIK 808D / 808D ADVANCED: کنترلر اقتصادی برای ماشین‌های ساده و فرز/تراش سبک.\nSINUMERIK 828D: کنترلر پنل‌محور برای ماشین‌های فرز و تراش متوسط.\nSINUMERIK 840D sl: سامانه ماژولار و پیشرفته برای ماشین‌های پیچیده و چندمحوره.\nSINUMERIK ONE: نسل جدید کنترلر دیجیتال زیمنس.\nنسل‌های قدیمی‌تر شامل 802D/802D sl، 810D و 840D powerline هستند؛ پشتیبانی و چرخه عمر آن‌ها متفاوت است.")
+                section("۶. انتخاب کنترلر", "نام خانواده به‌تنهایی کافی نیست. مدل دقیق کنترل، نسخه نرم‌افزار، نوع ماشین، تعداد محور، کانال‌ها، گزینه‌های فعال و قالب پست‌پروسسور باید مشخص شوند. برای دستگاه شما باید اطلاعات پلاک و نسخه واقعی کنترلر 808D/808DT مبنا قرار گیرد.")
+            }
+        },
+        confirmButton = { TextButton({ app.handbook = false }) { Text("بستن") } }
+    )
 }
