@@ -23,7 +23,7 @@ import java.util.Locale
  */
 object Language {
     /** The languages the app has its own translation for, in their own names. */
-    val available = listOf("en" to "English", "zh-Hans" to "简体中文")
+    val available = listOf("en" to "English", "fa" to "فارسی", "zh-Hans" to "简体中文")
     private const val PREF = "language"            // "" (or absent): follow Android's language
 
     /** The language the interface is drawn in. */
@@ -44,6 +44,7 @@ object Language {
      *  zh locale without a script in a region that writes Simplified (CN, SG, MY); Traditional stays English. */
     fun system(): String {
         val l = Locale.getDefault()
+        if (l.language == "fa" || l.language == "prs") return "fa"
         if (l.language != "zh") return "en"
         val hans = when (l.script) { "Hans" -> true; "Hant" -> false; else -> l.country.ifEmpty { "CN" } in setOf("CN", "SG", "MY") }
         return if (hans) "zh-Hans" else "en"
