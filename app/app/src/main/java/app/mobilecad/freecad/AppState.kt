@@ -137,6 +137,8 @@ class AppState(private val ctx: Context) {
     var imageView by mutableStateOf<android.graphics.Bitmap?>(null)
     /** Help ▸ Keyboard and mouse is open. */
     var inputHelp by mutableStateOf(false)
+    var languageDialog by mutableStateOf(false)
+    var handbook by mutableStateOf(false)
     /** 3D view background (View preferences): 0 plain, 1 linear gradient, 2 radial gradient. */
     var background by mutableStateOf(0)
     val transparent = androidx.compose.runtime.mutableStateListOf<String>()
