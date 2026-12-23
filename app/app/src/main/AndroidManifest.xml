@@ -18,7 +18,8 @@
     </queries>
 
     <application
-        android:label="MobileCAD"
+        android:supportsRtl="true"
+        android:label="Sadi.cnc.0631"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.FC"
         android:hardwareAccelerated="true"
