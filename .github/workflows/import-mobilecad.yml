@@ -25,12 +25,12 @@ jobs:
         with:
           repository: LucasCoraca/mobilecad
           ref: v0.6.6
-          path: /tmp/mobilecad-source
+          path: mobilecad-source
           fetch-depth: 1
 
       - name: Copy complete source tree
         run: |
-          rsync -a --exclude='.git' /tmp/mobilecad-source/ ./
+          rsync -a --exclude='.git' mobilecad-source/ ./
           git status --short
 
       - name: Commit imported source
