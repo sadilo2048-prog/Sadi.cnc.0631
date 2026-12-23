@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build-arm64:
-    name: Build complete signed ARM64 APK (native engine + app)
+    name: Build complete bundled ARM64 APK
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
@@ -29,7 +29,20 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - name: Verify signing secrets are configured
+      - name: Reclaim runner disk space
+        run: |
+          echo "=== Disk before cleanup ==="
+          df -h
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/share/powershell /usr/share/swift /usr/local/.ghcup \
+            /usr/local/share/chromium /opt/microsoft
+          sudo apt-get clean
+          docker system prune -af || true
+          echo "=== Disk after cleanup ==="
+          df -h
+
+      - name: Configure optional release signing
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -37,23 +50,26 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$KEYSTORE_BASE64"
-          test -n "$KEYSTORE_PASSWORD"
-          test -n "$KEY_ALIAS"
-          test -n "$KEY_PASSWORD"
           mkdir -p "$RUNNER_TEMP/Android/keys"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/Android/keys/sadi-cnc-release.jks"
-          cat > "$RUNNER_TEMP/Android/keys/mobilecad-release.properties" <<EOF
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" && -n "$KEY_ALIAS" && -n "$KEY_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/Android/keys/sadi-cnc-release.jks"
+            cat > "$RUNNER_TEMP/Android/keys/mobilecad-release.properties" <<EOF
           storeFile=/root/Android/keys/sadi-cnc-release.jks
           storePassword=$KEYSTORE_PASSWORD
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
           EOF
-          chmod 600 "$RUNNER_TEMP/Android/keys/"*
+            chmod 600 "$RUNNER_TEMP/Android/keys/"*
+            echo "BUILD_VARIANT=release" >> "$GITHUB_ENV"
+            echo "Release signing key found; building release APK."
+          else
+            echo "BUILD_VARIANT=debug" >> "$GITHUB_ENV"
+            echo "No complete release signing key configured; using Android's debug signing for private installation."
+          fi
 
       - name: Show available runner resources
         run: |
-          echo "=== Disk before build ==="
+          echo "=== Disk ==="
           df -h
           echo "=== Memory ==="
           free -h
@@ -63,44 +79,54 @@ jobs:
       - name: Build the pinned F-Droid Android build environment
         run: docker build --pull -t sadi-cnc-fdroid-build fdroid
 
-      - name: Build complete native engine and signed bundled APK
+      - name: Build complete native engine and bundled APK
         shell: bash
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/fcdeps"
-          docker run --rm             -v "$GITHUB_WORKSPACE:/work"             -v "$RUNNER_TEMP/fcdeps:/fcdeps"             -v "$RUNNER_TEMP/Android/keys:/root/Android/keys:ro"             -w /work             -e FCDEPS=/fcdeps             -e ANDROID_HOME=/opt/android-sdk             -e ANDROID_NDK=/opt/android-sdk/ndk/29.0.14206865             sadi-cnc-fdroid-build             bash -lc '
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -v "$RUNNER_TEMP/fcdeps:/fcdeps" \
+            -v "$RUNNER_TEMP/Android/keys:/root/Android/keys:ro" \
+            -w /work \
+            -e FCDEPS=/fcdeps \
+            -e ANDROID_HOME=/opt/android-sdk \
+            -e ANDROID_NDK=/opt/android-sdk/ndk/29.0.14206865 \
+            -e BUILD_VARIANT="$BUILD_VARIANT" \
+            sadi-cnc-fdroid-build \
+            bash -lc '
               set -euo pipefail
               echo "=== Android SDK / NDK ==="
               echo "ANDROID_HOME=$ANDROID_HOME"
               ls -la "$ANDROID_HOME"
               sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1" "ndk;29.0.14206865"
-              test -d "$ANDROID_HOME/ndk/29.0.14206865"
-              test -s /root/Android/keys/sadi-cnc-release.jks
-              test -s /root/Android/keys/mobilecad-release.properties
               echo "=== Build complete ARM64 runtime ==="
               engine/build_all.sh arm64-v8a
-              echo "=== Build signed bundled release APK ==="
-              sed -i -e "/REQUEST_INSTALL_PACKAGES/d" app/app/src/main/AndroidManifest.xml
               cd app
-              ./gradlew --no-daemon :app:assembleArm64Release
+              if [[ "$BUILD_VARIANT" == "release" ]]; then
+                ./gradlew --no-daemon :app:assembleArm64Release
+                APK_DIR=app/build/outputs/apk/arm64/release
+              else
+                ./gradlew --no-daemon :app:assembleArm64Debug
+                APK_DIR=app/build/outputs/apk/arm64/debug
+              fi
               mkdir -p /work/build-output
-              cp app/build/outputs/apk/arm64/release/*.apk /work/build-output/
+              cp "$APK_DIR"/*.apk /work/build-output/
               for apk in /work/build-output/*.apk; do
                 "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
                 sha256sum "$apk"
               done
             ' 2>&1 | tee "$RUNNER_TEMP/full-build.log"
 
-      - name: Upload signed APK and build log
+      - name: Upload APK and build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sadi-cnc-0631-signed-arm64-apk
+          name: sadi-cnc-0631-arm64-apk
           path: |
             build-output/*.apk
             ${{ runner.temp }}/full-build.log
