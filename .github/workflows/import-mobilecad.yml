@@ -31,6 +31,7 @@ jobs:
       - name: Copy complete source tree
         run: |
           rsync -a --exclude='.git' mobilecad-source/ ./
+          rm -rf mobilecad-source
           git status --short
 
       - name: Commit imported source
