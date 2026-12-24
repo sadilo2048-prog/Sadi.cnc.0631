@@ -1,6 +1,8 @@
 package app.mobilecad.ui
 
+import app.mobilecad.i18n.Language
 import app.mobilecad.i18n.tr
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
