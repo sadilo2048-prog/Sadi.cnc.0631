@@ -347,13 +347,16 @@ def import_file(path):
     elif low.endswith(('.brep', '.brp')):
         import Part; Part.insert(path, _doc().Name)
     elif low.endswith('.dxf'):
-        # Draft.Init normally registers this importer, but the embedded Android runtime
-        # must not depend on workbench registration having run during headless startup.
+        # Run the same Draft import pipeline, but keep its native importer statistics.
+        # insert() discards these statistics, which made "zero objects" failures opaque.
         try:
             import importDXF
         except Exception as e:
             raise RuntimeError('DXF importer module could not be loaded: %s' % e) from e
-        importDXF.insert(path, _doc().Name)
+        try:
+            _, dxf_stats, _, _ = importDXF._import_dxf_file(path, doc_name=_doc().Name)
+        except Exception as e:
+            raise RuntimeError('DXF import failed: %s' % e) from e
     else:                                  # FreeCAD's registered importers (IFC, SVG, OBJ, DAE, glTF, CSG, inp ...)
         if low.endswith('.ifc'):
             from .bridge import _ifc_defaults; _ifc_defaults()
@@ -361,7 +364,22 @@ def import_file(path):
     _doc().recompute()
     created = [o.Name for o in _doc().Objects if o.Name not in before]
     if low.endswith('.dxf') and not created:
-        raise RuntimeError('The DXF importer ran but created no objects. The file may be empty, unsupported, or contain no importable geometry.')
+        if isinstance(dxf_stats, dict):
+            entities = dxf_stats.get('entityCounts') or {}
+            unsupported = dxf_stats.get('unsupportedFeatures') or {}
+            entity_summary = ', '.join('%s=%s' % (k, entities[k]) for k in sorted(entities)) or 'none'
+            unsupported_summary = ', '.join('%s (%s)' % (k, len(unsupported[k])) for k in sorted(unsupported)) or 'none'
+            details = (
+                'DXF version=%s; encoding=%s; entities=%s; native objects=%s; unsupported=%s'
+                % (dxf_stats.get('dxfVersion', 'unknown'),
+                   dxf_stats.get('dxfEncoding', 'unknown'),
+                   entity_summary,
+                   dxf_stats.get('totalEntitiesCreated', 0),
+                   unsupported_summary)
+            )
+        else:
+            details = 'The importer returned no statistics.'
+        raise RuntimeError('DXF import created no objects. ' + details)
     return created
 
 @op
