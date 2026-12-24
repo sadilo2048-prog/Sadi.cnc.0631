@@ -346,12 +346,23 @@ def import_file(path):
         import Mesh; Mesh.insert(path, _doc().Name)
     elif low.endswith(('.brep', '.brp')):
         import Part; Part.insert(path, _doc().Name)
-    else:                                  # FreeCAD's registered importers (IFC, DXF, SVG, OBJ, DAE, glTF, CSG, inp ...)
+    elif low.endswith('.dxf'):
+        # Draft.Init normally registers this importer, but the embedded Android runtime
+        # must not depend on workbench registration having run during headless startup.
+        try:
+            import importDXF
+        except Exception as e:
+            raise RuntimeError('DXF importer module could not be loaded: %s' % e) from e
+        importDXF.insert(path, _doc().Name)
+    else:                                  # FreeCAD's registered importers (IFC, SVG, OBJ, DAE, glTF, CSG, inp ...)
         if low.endswith('.ifc'):
             from .bridge import _ifc_defaults; _ifc_defaults()
         _registered(App.getImportType, path).insert(path, _doc().Name)
     _doc().recompute()
-    return [o.Name for o in _doc().Objects if o.Name not in before]
+    created = [o.Name for o in _doc().Objects if o.Name not in before]
+    if low.endswith('.dxf') and not created:
+        raise RuntimeError('The DXF importer ran but created no objects. The file may be empty, unsupported, or contain no importable geometry.')
+    return created
 
 @op
 def export_file(names, path):
@@ -383,7 +394,7 @@ def _with_type(path):
     providers may hand over "document:1234" or "model" without the .step / .stl the importers are chosen by."""
     import os, shutil, zipfile
     ext = os.path.splitext(path)[1].lstrip('.').lower()
-    if ext and (App.getImportType(ext) or ext in ('step', 'stp', 'iges', 'igs', 'stl', 'brep', 'brp', 'fcstd')): return path
+    if ext and (App.getImportType(ext) or ext in ('step', 'stp', 'iges', 'igs', 'stl', 'brep', 'brp', 'fcstd', 'dxf')): return path
     with open(path, 'rb') as fh: head = fh.read(4096)
     size = os.path.getsize(path); text = head.decode('latin-1')
     kind = None
