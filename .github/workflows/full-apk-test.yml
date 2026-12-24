@@ -3,7 +3,7 @@ name: Full bundled APK feasibility test
 on:
   push:
     branches:
-      - work/sadi-cnc-0631
+      - 'work/**'
     paths:
       - ".github/workflows/full-apk-test.yml"
       - "app/**"
