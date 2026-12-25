@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import app.mobilecad.freecad.AppState
+import app.mobilecad.freecad.DiagnosticFinding
 import app.mobilecad.freecad.GuiCommands
 import app.mobilecad.freecad.FcObject
 import app.mobilecad.freecad.MobileCommands
@@ -177,7 +178,7 @@ fun Shell(app: AppState) {
                                 appendLine(result.optString("note"))
                                 appendLine("فایل اصلی تغییر نکرده است.")
                             }
-                            app.diagnostics.record(app.mobilecad.freecad.DiagnosticFinding(
+                            app.diagnostics.record(DiagnosticFinding(
                                 code = "CONVERT-SUCCESS-001", category = "CAD/CAM converter", severity = "info",
                                 status = "confirmed", timestamp = System.currentTimeMillis(), location = "File ▸ Convert",
                                 operation = "Convert ${source.name} to .$ext", message = "Output passed importer validation.",
