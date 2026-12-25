@@ -214,7 +214,7 @@ class AppState(private val ctx: Context) {
     /** Preferences ▸ Theme: "system" (follow Android's dark theme), "light" or "dark". */
     var theme by mutableStateOf(prefs.getString("theme", "system") ?: "system")
     var educationMode by mutableStateOf(prefs.getBoolean("education_mode", false))
-    fun setEducationMode(enabled: Boolean) {
+    fun persistEducationMode(enabled: Boolean) {
         educationMode = enabled
         prefs.edit().putBoolean("education_mode", enabled).apply()
         if (!enabled) educationPrompt = null
