@@ -176,11 +176,17 @@ class AppState(private val ctx: Context) {
     var conversionSource: java.io.File? = null
     fun startConversion(source: java.io.File) {
         conversionSource = source
-        eng({ call("file_types") as org.json.JSONObject }) { types ->
+        eng({
+            val detected = call("detect_file_type", mapOf("path" to source.absolutePath)) as org.json.JSONObject
+            val types = call("file_types") as org.json.JSONObject
+            detected to types
+        }) { (detected, types) ->
             val imports = types.optJSONObject("import")
             val exports = types.optJSONObject("export")
             val allowed = setOf("dxf", "svg", "step", "stp", "iges", "igs", "stl", "obj", "brep", "brp")
-            val sourceExt = source.extension.lowercase()
+            val detectedFile = java.io.File(detected.optString("path", source.absolutePath))
+            conversionSource = detectedFile
+            val sourceExt = detected.optString("format").lowercase()
             val importable = imports?.keys()?.asSequence()?.map { it.removePrefix(".").lowercase() }?.toSet().orEmpty()
             val exportable = exports?.keys()?.asSequence()?.map { it.removePrefix(".").lowercase() }?.toSet().orEmpty()
             if (sourceExt !in allowed || sourceExt !in importable) {
@@ -190,7 +196,7 @@ class AppState(private val ctx: Context) {
             }
             val targets = exportable.intersect(allowed).filter { it != sourceExt }.sorted()
             choose("فرمت خروجی", targets.map { it to it.uppercase() }) { target ->
-                fileRequest = FileRequest("convert_save", names = listOf(target), suggested = source.nameWithoutExtension + "." + target)
+                fileRequest = FileRequest("convert_save", names = listOf(target), suggested = detectedFile.nameWithoutExtension + "." + target)
             }
         }
     }
