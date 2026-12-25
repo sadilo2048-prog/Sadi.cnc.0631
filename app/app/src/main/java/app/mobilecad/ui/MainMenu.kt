@@ -30,10 +30,11 @@ object MainMenu {
     const val HANDBOOK = "Sadi_Handbook"
     const val DIAGNOSTICS = "Sadi_Diagnostics"
     const val SETTINGS = "Sadi_Settings"
+    const val CONVERT = "Sadi_Convert"
 
     val bar: List<MenuNode.Sub> = listOf(
         sub("File", "Std_New", "Std_Open", "Std_RecentFiles", "-", "Std_Save", "Std_SaveAs", "Std_SaveCopy", "Std_SaveAll", "Std_Revert", "-",
-            "Std_Import", "Std_Export", "Std_MergeProjects", "Std_ProjectInfo", "-", "Std_Print", "Std_PrintPreview", "Std_PrintPdf", "-", "Std_Quit"),
+            "Std_Import", "Std_Export", CONVERT, "Std_MergeProjects", "Std_ProjectInfo", "-", "Std_Print", "Std_PrintPreview", "Std_PrintPdf", "-", "Std_Quit"),
         sub("Edit", "Std_Undo", "Std_Redo", "-", "Std_Cut", "Std_Copy", "Std_Paste", "Std_DuplicateSelection", "Std_Delete", "-", "Std_Refresh", "Std_Recompute",
             "Std_BoxSelection", "Std_BoxElementSelection", "Std_SelectAll", "-", "Std_TransformManip", "Std_Transform", "Std_Placement", "Std_Alignment",
             "Std_SendToPythonConsole", "Std_Properties", "-", "Std_Edit", "-",
@@ -77,7 +78,8 @@ fun MainMenuDropdown(app: AppState, expanded: Boolean, onDismiss: () -> Unit) {
             when (n) {
                 is MenuNode.Sep -> HorizontalDivider(Modifier.padding(vertical = 2.dp), color = OS.Metal4)
                 is MenuNode.Sub -> DropdownMenuItem({ Text(tr(n.title)) }, { path = path + n }, trailingIcon = { Icon(Icons.Default.ChevronRight, null) })
-                is MenuNode.Cmd -> if (n.id == MainMenu.INPUT_HELP) DropdownMenuItem({ Text(tr("Keyboard and mouse"), fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.inputHelp = true },
+                is MenuNode.Cmd -> if (n.id == MainMenu.CONVERT) DropdownMenuItem({ Text("تبدیل فرمت CAD/CAM", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.fileRequest = AppState.FileRequest("convert_source") })
+                else if (n.id == MainMenu.INPUT_HELP) DropdownMenuItem({ Text(tr("Keyboard and mouse"), fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.inputHelp = true },
                         leadingIcon = { Spacer(Modifier.size(20.dp)) })
                 else if (n.id == MainMenu.INPUT_LANGUAGE) DropdownMenuItem({ Text("زبان برنامه", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.languageDialog = true })
                 else if (n.id == MainMenu.HANDBOOK) DropdownMenuItem({ Text("دفترچه آموزش", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.handbook = true })
