@@ -152,6 +152,11 @@ fun Shell(app: AppState) {
         val f = cacheFile(uri, r.suggested)
         when (r.kind) {
             "panelsave" -> { f.delete(); GuiCommands.panelFile(app, f.absolutePath) { if (f.exists()) { writeBack(uri, f); app.message = tr("Saved %1", f.name) } } }
+            "diagnosticspdf" -> runCatching {
+                writeDiagnosticPdf(app.diagnostics.fullReport(ctx), f)
+                writeBack(uri, f)
+            }.onSuccess { app.message = "گزارش PDF ذخیره شد" }
+                .onFailure { app.message = "خطا در ساخت PDF: \${it.message}" }
             "save" -> saveTo(uri)
             "savecopy" -> app.eng({ call("save_copy", mapOf("path" to f.absolutePath)) }) { writeBack(uri, f); app.message = tr("Saved a copy") }
             "export" -> app.eng({ call("export_file", mapOf("names" to r.names, "path" to f.absolutePath)) }) { writeBack(uri, f); app.message = tr("Exported %1", f.name) }
@@ -305,11 +310,15 @@ fun Shell(app: AppState) {
             confirmButton = {}, dismissButton = { TextButton({ app.updater.cancel() }) { Text(tr("Cancel")) } }) }
         if (stage) app.info?.let { (t, body) -> AppDialog(onDismissRequest = { app.info = null }, title = { Text(t) },
             text = { Text(body, fontSize = 13.sp, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton({ app.info = null }) { Text(tr("Close")) } },
+            confirmButton = { Row {
+                TextButton({ app.fileRequest = AppState.FileRequest("diagnosticspdf", suggested = "Sadi-CNC-Diagnostics.pdf"); app.info = null }) { Text("ذخیره PDF") }
+                TextButton({ app.info = null }) { Text(tr("Close")) }
+            } },
             dismissButton = { TextButton({
                 val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(t, body))
-                Toast.makeText(ctx, "گزارش کپی شد", Toast.LENGTH_SHORT).show()
+                val full = if (t == "گزارش عیب‌یابی") app.diagnostics.fullReport(ctx) else body
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(t, full))
+                Toast.makeText(ctx, "گزارش کامل کپی شد", Toast.LENGTH_SHORT).show()
             }) { Text("کپی گزارش کامل") } }) }
         if (stage) if (sk == null && (app.selFilter != null || app.boxSelect != null)) FilterBanner(app, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         if (stage) app.multiChoice?.let { mc -> val picked = remember(mc) { mutableStateListOf<String>().apply { addAll(mc.initial) } }
