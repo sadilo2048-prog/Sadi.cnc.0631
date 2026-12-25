@@ -507,6 +507,121 @@ def file_types():
     """Every import / export filter FreeCAD registered (Std_Import / Std_Export file dialogs)."""
     return {'import': App.getImportType(), 'export': App.getExportType()}
 
+@op
+def convert_file(path, output_path):
+    """Convert through FreeCAD's registered CAD importers/exporters in isolated temporary documents."""
+    import os
+    source = os.path.abspath(path)
+    target = os.path.abspath(output_path)
+    if source == target:
+        raise RuntimeError('Conversion output must not overwrite the source file')
+    if os.path.exists(target):
+        raise RuntimeError('Conversion output already exists; choose a new destination')
+    src_ext = os.path.splitext(source)[1].lstrip('.').lower()
+    dst_ext = os.path.splitext(target)[1].lstrip('.').lower()
+    allowed = {'dxf', 'svg', 'step', 'stp', 'iges', 'igs', 'stl', 'obj', 'brep', 'brp'}
+    if src_ext not in allowed or dst_ext not in allowed:
+        raise RuntimeError('This format pair is not enabled in the initial CAD converter')
+    if not (App.getImportType() or {}).get(src_ext):
+        raise RuntimeError('No installed importer is registered for .' + src_ext)
+    if not (App.getExportType() or {}).get(dst_ext):
+        raise RuntimeError('No installed exporter is registered for .' + dst_ext)
+
+    original = App.ActiveDocument.Name if App.ActiveDocument else None
+    opened = []
+
+    def import_into(filename, doc):
+        ext = os.path.splitext(filename)[1].lstrip('.').lower()
+        if ext in ('step', 'stp', 'iges', 'igs'):
+            import Import
+            Import.insert(filename, doc.Name)
+        elif ext in ('stl', 'obj'):
+            import Mesh
+            Mesh.insert(filename, doc.Name)
+        elif ext in ('brep', 'brp'):
+            import Part
+            Part.insert(filename, doc.Name)
+        elif ext == 'dxf':
+            import importDXF
+            importDXF._import_dxf_file(filename, doc_name=doc.Name)
+        else:
+            _registered(App.getImportType, filename).insert(filename, doc.Name)
+        doc.recompute()
+        return [o for o in doc.Objects if
+                (hasattr(o, 'Shape') and not o.Shape.isNull()) or o.TypeId.startswith('Mesh::')]
+
+    def bounds(objects):
+        boxes = []
+        for obj in objects:
+            try:
+                if hasattr(obj, 'Shape') and not obj.Shape.isNull():
+                    boxes.append(obj.Shape.BoundBox)
+                elif obj.TypeId.startswith('Mesh::'):
+                    boxes.append(obj.Mesh.BoundBox)
+            except Exception:
+                pass
+        if not boxes:
+            return None
+        return [min(b.XMin for b in boxes), min(b.YMin for b in boxes), min(b.ZMin for b in boxes),
+                max(b.XMax for b in boxes), max(b.YMax for b in boxes), max(b.ZMax for b in boxes)]
+
+    try:
+        source_doc = App.newDocument('SadiConvertSource')
+        opened.append(source_doc.Name)
+        App.setActiveDocument(source_doc.Name)
+        source_objects = import_into(source, source_doc)
+        if not source_objects:
+            raise RuntimeError('Source importer created no exportable geometry')
+        source_bounds = bounds(source_objects)
+
+        if dst_ext in ('step', 'stp', 'iges', 'igs'):
+            import Import
+            Import.export(source_objects, target)
+        elif dst_ext in ('stl', 'obj'):
+            import Mesh
+            Mesh.export(source_objects, target)
+        elif dst_ext in ('brep', 'brp'):
+            import Part
+            Part.export(source_objects, target)
+        else:
+            _registered(App.getExportType, target).export(source_objects, target)
+
+        if not os.path.isfile(target) or os.path.getsize(target) <= 0:
+            raise RuntimeError('Exporter did not create a non-empty output file')
+
+        verify_doc = App.newDocument('SadiConvertVerify')
+        opened.append(verify_doc.Name)
+        App.setActiveDocument(verify_doc.Name)
+        verified_objects = import_into(target, verify_doc)
+        if not verified_objects:
+            raise RuntimeError('Post-conversion validation failed: output importer created no geometry')
+        output_bounds = bounds(verified_objects)
+
+        warnings = []
+        if dst_ext in ('stl', 'obj'):
+            warnings.append('Mesh output may discard parametric history, constraints, colors, and CAD metadata.')
+        if src_ext in ('stl', 'obj') and dst_ext in ('step', 'stp', 'iges', 'igs'):
+            warnings.append('Mesh-to-solid conversion is not a restoration of the original parametric CAD model.')
+        if source_bounds is not None and output_bounds is not None:
+            if len(source_bounds) == len(output_bounds) and any(abs(a - b) > max(1e-5, abs(a) * 1e-5) for a, b in zip(source_bounds, output_bounds)):
+                warnings.append('Source and output bounding boxes differ; inspect the converted model before use.')
+        return {
+            'source_format': src_ext, 'output_format': dst_ext,
+            'source_objects': len(source_objects), 'validated_objects': len(verified_objects),
+            'output_bytes': os.path.getsize(target), 'source_bounds': source_bounds,
+            'output_bounds': output_bounds, 'warnings': warnings,
+            'validation': 'passed_import_check',
+            'note': 'The original file was not modified. Verify units, layers, topology and dimensions in the preview.'
+        }
+    finally:
+        for name in reversed(opened):
+            try:
+                App.closeDocument(name)
+            except Exception:
+                pass
+        if original and App.getDocument(original):
+            App.setActiveDocument(original)
+
 # ------------------------------------------------------------------ remaining PartDesign commands
 @op
 def pd_clone(sel=None):
