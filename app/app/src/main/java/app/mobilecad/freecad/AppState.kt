@@ -140,6 +140,8 @@ class AppState(private val ctx: Context) {
     var inputHelp by mutableStateOf(false)
     var languageDialog by mutableStateOf(false)
     var handbook by mutableStateOf(false)
+    var settingsDialog by mutableStateOf(false)
+    var educationPrompt by mutableStateOf<EducationTip?>(null)
     /** 3D view background (View preferences): 0 plain, 1 linear gradient, 2 radial gradient. */
     var background by mutableStateOf(0)
     val transparent = androidx.compose.runtime.mutableStateListOf<String>()
@@ -178,6 +180,12 @@ class AppState(private val ctx: Context) {
         .joinToString("\n") { "${it.first}\t${it.second}" }).apply()
     /** Preferences ▸ Theme: "system" (follow Android's dark theme), "light" or "dark". */
     var theme by mutableStateOf(prefs.getString("theme", "system") ?: "system")
+    var educationMode by mutableStateOf(prefs.getBoolean("education_mode", false))
+    fun setEducationMode(enabled: Boolean) {
+        educationMode = enabled
+        prefs.edit().putBoolean("education_mode", enabled).apply()
+        if (!enabled) educationPrompt = null
+    }
     /** Preferences > Language: the interface redraws in it at once and the engine's FreeCAD texts follow. */
     fun setLanguage(code: String) { Language.choose(ctx, code); syncLanguage(); viewport?.refresh() }   // canvas texts (NaviCube faces, sketch hints) too
     fun languageChoice() = Language.choice(ctx)
@@ -816,6 +824,17 @@ class AppState(private val ctx: Context) {
     // ------------------------------------------------------------------ commands
     fun run(id: String) {
         openToolset = null
+        if (educationMode) EducationTips.get(id)?.let { educationPrompt = it; return }
+        executeCommand(id)
+    }
+
+    fun confirmEducationalCommand() {
+        val id = educationPrompt?.commandId ?: return
+        educationPrompt = null
+        executeCommand(id)
+    }
+
+    private fun executeCommand(id: String) {
         val ok = MobileCommands.run(this, id)
         if (ok) recentByWorkspace[workspace.id] = (listOf(id) + recent.filter { it != id }).take(6)
         else message = tr("%1 is not available on mobile yet", catalog.cmd(id)?.label ?: id)
