@@ -334,7 +334,12 @@ class AppState(private val ctx: Context) {
         busy = tr("Opening %1…", f.name)
         scope.launch {
             try { withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } } } }
-            catch (e: Exception) { busy = null; message = tr("Cannot open: %1", e.message); return@launch }
+            catch (e: Exception) {
+                busy = null
+                diagnostics.recordEngineFailure(e, "Open/copy file", "File management", "AppState.copyIn")
+                message = tr("Cannot open: %1", e.message)
+                return@launch
+            }
             busy = null; then(f)
         }
     }
