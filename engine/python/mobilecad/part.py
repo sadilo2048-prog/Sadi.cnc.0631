@@ -508,6 +508,16 @@ def file_types():
     return {'import': App.getImportType(), 'export': App.getExportType()}
 
 @op
+def detect_file_type(path):
+    """Detect a supported CAD file by its registered extension or recognizable content signature."""
+    import os
+    typed = _with_type(path)
+    ext = os.path.splitext(typed)[1].lstrip('.').lower()
+    return {'path': typed, 'format': ext,
+            'detected_by': 'extension' if os.path.abspath(typed) == os.path.abspath(path) else 'content signature',
+            'bytes': os.path.getsize(typed)}
+
+@op
 def convert_file(path, output_path):
     """Convert through FreeCAD's registered CAD importers/exporters in isolated temporary documents."""
     import os
