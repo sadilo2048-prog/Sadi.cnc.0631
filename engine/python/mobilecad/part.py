@@ -530,8 +530,18 @@ def convert_file(path, output_path):
     src_ext = os.path.splitext(source)[1].lstrip('.').lower()
     dst_ext = os.path.splitext(target)[1].lstrip('.').lower()
     allowed = {'dxf', 'svg', 'step', 'stp', 'iges', 'igs', 'stl', 'obj', 'brep', 'brp'}
-    if src_ext not in allowed or dst_ext not in allowed:
-        raise RuntimeError('This format pair is not enabled in the initial CAD converter')
+    compatible = {
+        'dxf': {'svg'}, 'svg': {'dxf'},
+        'stl': {'obj'}, 'obj': {'stl'},
+        'step': {'stp', 'iges', 'igs', 'brep', 'brp', 'stl', 'obj'},
+        'stp': {'step', 'iges', 'igs', 'brep', 'brp', 'stl', 'obj'},
+        'iges': {'step', 'stp', 'brep', 'brp', 'stl', 'obj'},
+        'igs': {'step', 'stp', 'iges', 'brep', 'brp', 'stl', 'obj'},
+        'brep': {'step', 'stp', 'iges', 'igs', 'brp', 'stl', 'obj'},
+        'brp': {'step', 'stp', 'iges', 'igs', 'brep', 'stl', 'obj'}
+    }
+    if src_ext not in allowed or dst_ext not in compatible.get(src_ext, set()):
+        raise RuntimeError('This source-to-target format pair is not enabled in the initial CAD converter')
     if not (App.getImportType() or {}).get(src_ext):
         raise RuntimeError('No installed importer is registered for .' + src_ext)
     if not (App.getExportType() or {}).get(dst_ext):
