@@ -84,6 +84,7 @@ class DiagnosticStore(private val capacity: Int = 100) {
     fun fullReport(context: Context): String {
         val snapshot = synchronized(findings) { findings.toList() }
         val runtime = Runtime.getRuntime()
+        val appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "unknown"
         val date = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US)
         return buildString {
             appendLine("Sadi.cnc.0631 — Full diagnostic report")
@@ -98,6 +99,7 @@ class DiagnosticStore(private val capacity: Int = 100) {
             appendLine("Diagnostic coverage")
             appendLine("- Instrumented: central engine request exceptions routed through AppState.eng.")
             appendLine("- Not yet fully instrumented: file import/export success validation, geometry/recompute, rendering, selection/editing, CAM/toolpaths, save/recovery, settings compatibility, ANR/stall sampling and operation-level performance.")
+            appendLine("- Reproduction steps are not captured automatically in this initial build; add manual steps when sharing a report.")
             appendLine("- No CAD file contents are included. No data is uploaded.")
             appendLine()
             appendLine("Findings (${snapshot.size})")
