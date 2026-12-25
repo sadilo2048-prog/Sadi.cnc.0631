@@ -194,7 +194,13 @@ class AppState(private val ctx: Context) {
                 message = "فرمت ورودی در مبدل اولیه پشتیبانی نمی‌شود."
                 return@eng
             }
-            val targets = exportable.intersect(allowed).filter { it != sourceExt }.sorted()
+            val compatible = when (sourceExt) {
+                "dxf", "svg" -> setOf("dxf", "svg")
+                "stl", "obj" -> setOf("stl", "obj")
+                "step", "stp", "iges", "igs", "brep", "brp" -> setOf("step", "stp", "iges", "igs", "brep", "brp", "stl", "obj")
+                else -> emptySet()
+            }
+            val targets = exportable.intersect(allowed).intersect(compatible).filter { it != sourceExt }.sorted()
             choose("فرمت خروجی", targets.map { it to it.uppercase() }) { target ->
                 fileRequest = FileRequest("convert_save", names = listOf(target), suggested = detectedFile.nameWithoutExtension + "." + target)
             }
