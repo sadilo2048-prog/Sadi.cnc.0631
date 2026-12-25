@@ -305,7 +305,12 @@ fun Shell(app: AppState) {
             confirmButton = {}, dismissButton = { TextButton({ app.updater.cancel() }) { Text(tr("Cancel")) } }) }
         if (stage) app.info?.let { (t, body) -> AppDialog(onDismissRequest = { app.info = null }, title = { Text(t) },
             text = { Text(body, fontSize = 13.sp, modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton({ app.info = null }) { Text(tr("Close")) } }) }
+            confirmButton = { TextButton({ app.info = null }) { Text(tr("Close")) } },
+            dismissButton = { TextButton({
+                val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText(t, body))
+                Toast.makeText(ctx, "گزارش کپی شد", Toast.LENGTH_SHORT).show()
+            }) { Text("کپی گزارش کامل") } }) }
         if (stage) if (sk == null && (app.selFilter != null || app.boxSelect != null)) FilterBanner(app, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         if (stage) app.multiChoice?.let { mc -> val picked = remember(mc) { mutableStateListOf<String>().apply { addAll(mc.initial) } }
             AppDialog(onDismissRequest = { app.multiChoice = null }, title = { Text(mc.title) },
