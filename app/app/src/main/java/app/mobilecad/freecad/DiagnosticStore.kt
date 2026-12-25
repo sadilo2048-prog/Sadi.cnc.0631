@@ -42,15 +42,20 @@ class DiagnosticStore(private val capacity: Int = 100) {
         }
     }
 
-    fun recordEngineFailure(error: Throwable, operation: String = "Engine request") {
+    fun recordEngineFailure(
+        error: Throwable,
+        operation: String = "Engine request",
+        category: String = "Engine / Kotlin-JNI-Python bridge",
+        location: String = "AppState.eng"
+    ) {
         val detail = error.stackTraceToString()
         record(DiagnosticFinding(
             code = "ENGINE-UNHANDLED-001",
-            category = "Engine / Kotlin-JNI-Python bridge",
+            category = category,
             severity = "error",
             status = "confirmed",
             timestamp = System.currentTimeMillis(),
-            location = "AppState.eng",
+            location = location,
             operation = operation,
             message = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName,
             technicalDetails = detail,
@@ -119,4 +124,6 @@ class DiagnosticStore(private val capacity: Int = 100) {
     private fun redact(value: String): String = value
         .replace(Regex("(?i)(token|password|secret|api[_-]?key)(\\s*[:=]\\s*)[^\\s,;]+"), "\$1\$2[REDACTED]")
         .replace(Regex("(?i)bearer\\s+[A-Za-z0-9._~+/-]+=*"), "Bearer [REDACTED]")
+        .replace(Regex("/storage/emulated/\\d+/[^\\s:]+"), "[PRIVATE_STORAGE_PATH]")
+        .replace(Regex("/sdcard/[^\\s:]+"), "[PRIVATE_STORAGE_PATH]")
 }
