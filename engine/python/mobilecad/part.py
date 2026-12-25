@@ -426,7 +426,7 @@ def _with_type(path):
     size = os.path.getsize(path); text = head.decode('latin-1')
     # Android providers sometimes preserve a misleading .txt suffix (for example
     # "part.dxf.txt"). Detect ASCII DXF content before trusting that text extension.
-    probe = head.lstrip(b'\\xef\\xbb\\xbf \\t\\r\\n')
+    probe = head.lstrip(b'\xef\xbb\xbf \t\r\n')
     if ext in ('', 'txt') and probe.startswith(b'0') and b'SECTION' in probe[:512].upper():
         typed = path + '.dxf'
         shutil.copyfile(path, typed)
