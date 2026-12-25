@@ -335,11 +335,66 @@ def shape_info(name):
     return info
 
 # ------------------------------------------------------------------ import / export (Part_Import / Part_Export)
+def _dxf_preflight(path):
+    """Small GUI-free DXF preflight used only when import creates no document objects."""
+    import os
+    size = os.path.getsize(path)
+    with open(path, 'rb') as fh:
+        raw = fh.read()
+    if raw.startswith(b'AutoCAD Binary DXF'):
+        return 'format=binary; bytes=%s; text preflight=not applicable' % size
+    text = raw.decode('utf-8-sig', errors='replace')
+    lines = text.splitlines()
+    section = None
+    header_key = None
+    header = {}
+    counts = {}
+    layers = set()
+    in_layer = False
+    pairs = []
+    for i in range(0, len(lines) - 1, 2):
+        try:
+            code = int(lines[i].strip())
+        except Exception:
+            continue
+        pairs.append((code, lines[i + 1].strip()))
+    i = 0
+    while i < len(pairs):
+        code, value = pairs[i]
+        if code == 0 and value == 'SECTION' and i + 1 < len(pairs) and pairs[i + 1][0] == 2:
+            section = pairs[i + 1][1]
+            i += 2
+            continue
+        if code == 0 and value == 'ENDSEC':
+            section = None
+            in_layer = False
+        elif section == 'HEADER':
+            if code == 9:
+                header_key = value
+            elif header_key and code in (1, 70, 10, 20, 30):
+                header.setdefault(header_key, []).append(value)
+        elif section == 'ENTITIES' and code == 0 and value not in ('ENDSEC', 'ENDTAB'):
+            counts[value] = counts.get(value, 0) + 1
+        elif section == 'TABLES':
+            if code == 0:
+                in_layer = value == 'LAYER'
+            elif in_layer and code == 2:
+                layers.add(value)
+        i += 1
+    return ('format=ASCII; bytes=%s; version=%s; insunits=%s; entities=%s; layers=%s'
+            % (size, (header.get('$ACADVER') or ['unknown'])[0],
+               (header.get('$INSUNITS') or ['unspecified'])[0],
+               ','.join('%s:%s' % (k, counts[k]) for k in sorted(counts)) or 'none',
+               len(layers)))
+
+
 @op
 def import_file(path):
     """Part_Import / Std_Import: STEP/IGES go through Import.insert (as ImportGui would), BREP through Part.insert."""
     path = _with_type(path); low = path.lower()
     before = {o.Name for o in _doc().Objects}
+    dxf_stats = None
+    dxf_route = None
     if low.endswith(('.step', '.stp', '.iges', '.igs')):
         import Import; Import.insert(path, _doc().Name)
     elif low.endswith(('.stl', '.ply', '.off', '.amf', '.3mf')):
@@ -347,16 +402,23 @@ def import_file(path):
     elif low.endswith(('.brep', '.brp')):
         import Part; Part.insert(path, _doc().Name)
     elif low.endswith('.dxf'):
-        # Run the same Draft import pipeline, but keep its native importer statistics.
-        # insert() discards these statistics, which made "zero objects" failures opaque.
+        # The legacy Python importer intentionally returns no native statistics. Force the
+        # GUI-free modern C++ importer for this diagnostic path, then restore the user's setting.
         try:
             import importDXF
         except Exception as e:
             raise RuntimeError('DXF importer module could not be loaded: %s' % e) from e
+        prefs = App.ParamGet('User parameter:BaseApp/Preferences/Mod/Draft')
+        legacy_preference = prefs.GetBool('dxfUseLegacyImporter', False)
         try:
+            prefs.SetBool('dxfUseLegacyImporter', False)
+            dxf_route = 'modern C++ (legacy preference temporarily overridden=%s)' % legacy_preference
             _, dxf_stats, _, _ = importDXF._import_dxf_file(path, doc_name=_doc().Name)
         except Exception as e:
-            raise RuntimeError('DXF import failed: %s' % e) from e
+            raise RuntimeError('DXF modern importer failed: %s; preflight: %s'
+                               % (e, _dxf_preflight(path))) from e
+        finally:
+            prefs.SetBool('dxfUseLegacyImporter', legacy_preference)
     else:                                  # FreeCAD's registered importers (IFC, SVG, OBJ, DAE, glTF, CSG, inp ...)
         if low.endswith('.ifc'):
             from .bridge import _ifc_defaults; _ifc_defaults()
@@ -364,22 +426,19 @@ def import_file(path):
     _doc().recompute()
     created = [o.Name for o in _doc().Objects if o.Name not in before]
     if low.endswith('.dxf') and not created:
+        preflight = _dxf_preflight(path)
         if isinstance(dxf_stats, dict):
             entities = dxf_stats.get('entityCounts') or {}
             unsupported = dxf_stats.get('unsupportedFeatures') or {}
             entity_summary = ', '.join('%s=%s' % (k, entities[k]) for k in sorted(entities)) or 'none'
             unsupported_summary = ', '.join('%s (%s)' % (k, len(unsupported[k])) for k in sorted(unsupported)) or 'none'
-            details = (
-                'DXF version=%s; encoding=%s; entities=%s; native objects=%s; unsupported=%s'
-                % (dxf_stats.get('dxfVersion', 'unknown'),
-                   dxf_stats.get('dxfEncoding', 'unknown'),
-                   entity_summary,
-                   dxf_stats.get('totalEntitiesCreated', 0),
-                   unsupported_summary)
-            )
+            stats_summary = 'stats=available; version=%s; encoding=%s; entities=%s; native objects=%s; unsupported=%s' % (
+                dxf_stats.get('dxfVersion', 'unknown'), dxf_stats.get('dxfEncoding', 'unknown'),
+                entity_summary, dxf_stats.get('totalEntitiesCreated', 0), unsupported_summary)
         else:
-            details = 'The importer returned no statistics.'
-        raise RuntimeError('DXF import created no objects. ' + details)
+            stats_summary = 'stats=unavailable (%s)' % (type(dxf_stats).__name__ if dxf_stats is not None else 'None')
+        raise RuntimeError('DXF import created no objects; route=%s; %s; %s'
+                           % (dxf_route, stats_summary, preflight))
     return created
 
 @op
