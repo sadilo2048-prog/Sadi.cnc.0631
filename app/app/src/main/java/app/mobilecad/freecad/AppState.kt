@@ -80,6 +80,7 @@ class NumpadRequest(val title: String, val initial: String, val units: List<Stri
 /** UI state for one open FreeCAD document; all engine work is funnelled through [eng]. */
 class AppState(private val ctx: Context) {
     val engine = Engine.get(ctx)
+    val diagnostics = DiagnosticStore()
     val catalog = Catalog.get(ctx)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -160,6 +161,7 @@ class AppState(private val ctx: Context) {
     fun selStep(d: Int) { val p = selPos + d; if (p !in selHistory.indices) return; selPos = p; selection.clear(); selection.addAll(selHistory[p]); viewport?.sync() }
     /** Read-only report dialog (Part_ShapeInfo / Part_CheckGeometry ...). */
     var info by mutableStateOf<Pair<String, String>?>(null)
+    fun showDiagnostics() { info = tr("Diagnostics report") to diagnostics.fullReport(ctx) }
     /** Open task panel / dialog of a FreeCAD Python command (mobilecad.taskpanel form JSON), see [GuiCommands]. */
     var taskPanel by mutableStateOf<org.json.JSONObject?>(null)
     /** File chooser request served by the Shell's Storage Access Framework launchers.  [kind]: "open", "merge", "import",
@@ -424,14 +426,21 @@ class AppState(private val ctx: Context) {
             readyCallbacks.forEach { it() }; readyCallbacks.clear()
             launch { while (true) { kotlinx.coroutines.delay(60_000); autosave() } }
         } catch (e: Throwable) {
-            status = tr("The CAD engine failed to start:") + "\n" + (e.message ?: e.toString()); Log.e("AppState", "start", e)
+            status = tr("The CAD engine failed to start:") + "\n" + (e.message ?: e.toString())
+            diagnostics.recordEngineFailure(e, "Engine startup")
+            Log.e("AppState", "start", e)
         }
     }
 
     /** Runs [block] on the engine thread, then [then] on the main thread; errors become a user message. */
     fun <T> eng(block: Engine.() -> T, then: (T) -> Unit = {}) = scope.launch {
         try { then(withContext(engine.dispatcher) { engine.block() }) }
-        catch (e: Throwable) { busy = null; info = tr("Error") to (e.message?.takeIf { it.isNotBlank() } ?: e.toString()); Log.e("AppState", "engine", e) }
+        catch (e: Throwable) {
+            busy = null
+            diagnostics.recordEngineFailure(e)
+            info = tr("Error") to (e.message?.takeIf { it.isNotBlank() } ?: e.toString())
+            Log.e("AppState", "engine", e)
+        }
     }
 
     /** What a long engine job is doing (opening / importing a file, drawing a large model), shown over the 3D view as
