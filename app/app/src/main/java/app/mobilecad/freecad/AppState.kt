@@ -169,10 +169,31 @@ class AppState(private val ctx: Context) {
     /** File chooser request served by the Shell's Storage Access Framework launchers.  [kind]: "open", "merge", "import",
      *  "macro" (pick an existing file) or "save", "savecopy", "export", "screenshot", "pdf", "graph" (create one). */
     class FileRequest(val kind: String, val names: List<String> = emptyList(), val suggested: String = "") {
-        val create get() = kind.startsWith("robotexport") || kind in setOf("save", "savecopy", "export", "screenshot", "pdf", "graph", "pagepdf", "pagesvg", "pagedxf", "sheetexport", "panelsave", "diagnosticspdf")
+        val create get() = kind.startsWith("robotexport") || kind in setOf("save", "savecopy", "export", "screenshot", "pdf", "graph", "pagepdf", "pagesvg", "pagedxf", "sheetexport", "panelsave", "diagnosticspdf", "convert_save")
     }
     /** Where the document was last saved/opened (Std_Save writes there without asking). */
     var docUri: String? = null
+    var conversionSource: java.io.File? = null
+    fun startConversion(source: java.io.File) {
+        conversionSource = source
+        eng({ call("file_types") as org.json.JSONObject }) { types ->
+            val imports = types.optJSONObject("import")
+            val exports = types.optJSONObject("export")
+            val allowed = setOf("dxf", "svg", "step", "stp", "iges", "igs", "stl", "obj", "brep", "brp")
+            val sourceExt = source.extension.lowercase()
+            val importable = imports?.keys()?.asSequence()?.map { it.removePrefix(".").lowercase() }?.toSet().orEmpty()
+            val exportable = exports?.keys()?.asSequence()?.map { it.removePrefix(".").lowercase() }?.toSet().orEmpty()
+            if (sourceExt !in allowed || sourceExt !in importable) {
+                conversionSource = null
+                message = "فرمت ورودی در مبدل اولیه پشتیبانی نمی‌شود."
+                return@eng
+            }
+            val targets = exportable.intersect(allowed).filter { it != sourceExt }.sorted()
+            choose("فرمت خروجی", targets.map { it to it.uppercase() }) { target ->
+                fileRequest = FileRequest("convert_save", names = listOf(target), suggested = source.nameWithoutExtension + "." + target)
+            }
+        }
+    }
     private val prefs = ctx.getSharedPreferences("mobilecad", Context.MODE_PRIVATE)
     /** Std_RecentFiles: (uri, name), newest first. */
     fun recentFiles(): List<Pair<String, String>> = (prefs.getString("recent", "") ?: "").lines().filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }
