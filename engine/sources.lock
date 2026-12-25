@@ -48,7 +48,7 @@ pypi/pyyaml-6.0.3.tar.gz d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189b
 pypi/setuptools-84.2.1-py3-none-any.whl ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2 https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl
 # CalculiX ccx 2.22 + SPOOLES 2.2, LLVM flang-rt (Fortran runtime, = flang 21.1.8), OpenBLAS, arpack-ng (engine/build_ccx.sh)
 ccx/ccx.tar.bz2 3a94dcc775a31f570229734b341d6b06301ebdc759863df901c8b9bf1854c0bc https://www.dhondt.de/ccx_2.22.src.tar.bz2
-ccx/spooles.tgz a84559a0e987a1e423055ef4fdf3035d55b65bbe4bf915efaa1a35bef7f8c5dd https://www.netlib.org/linalg/spooles/spooles.2.2.tgz
+ccx/spooles.tgz a84559a0e987a1e423055ef4fdf3035d55b65bbe4bf915efaa1a35bef7f8c5dd https://deb.debian.org/debian/pool/main/s/spooles/spooles_2.2.orig.tar.gz
 llvm/llvm-project-21.1.8.src.tar.xz 4633a23617fa31a3ea51242586ea7fb1da7140e426bd62fc164261fe036aa142 https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/llvm-project-21.1.8.src.tar.xz
 openblas/OpenBLAS-0.3.34.tar.gz cd7e129868320cc2d033afa920e31202dfe0b8066a5b66661900ccc0f197dfed https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34.tar.gz
 arpack/arpack-ng-3.9.1.tar.gz f6641deb07fa69165b7815de9008af3ea47eb39b2bb97521fbf74c97aba6e844 https://github.com/opencollab/arpack-ng/archive/refs/tags/3.9.1.tar.gz
