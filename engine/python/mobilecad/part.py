@@ -339,13 +339,23 @@ def shape_info(name):
 def import_file(path):
     """Part_Import / Std_Import: STEP/IGES go through Import.insert (as ImportGui would), BREP through Part.insert."""
     path = _with_type(path); low = path.lower()
-    before = {o.Name for o in _doc().Objects}
+    # Resolve one concrete document once. Some headless/mobile startup paths can leave
+    # ActiveDocument unset; never pass None to a FreeCAD importer.
+    d = _doc()
+    doc_name = getattr(d, 'Name', None)
+    if not isinstance(doc_name, str) or not doc_name:
+        raise RuntimeError('Cannot import: no active FreeCAD document is available.')
+    try:
+        App.setActiveDocument(doc_name)
+    except Exception as e:
+        raise RuntimeError('Cannot activate document %s: %s' % (doc_name, e)) from e
+    before = {o.Name for o in d.Objects}
     if low.endswith(('.step', '.stp', '.iges', '.igs')):
-        import Import; Import.insert(path, _doc().Name)
+        import Import; Import.insert(path, doc_name)
     elif low.endswith(('.stl', '.ply', '.off', '.amf', '.3mf')):
-        import Mesh; Mesh.insert(path, _doc().Name)
+        import Mesh; Mesh.insert(path, doc_name)
     elif low.endswith(('.brep', '.brp')):
-        import Part; Part.insert(path, _doc().Name)
+        import Part; Part.insert(path, doc_name)
     elif low.endswith('.dxf'):
         # Run the same Draft import pipeline, but keep its native importer statistics.
         # insert() discards these statistics, which made "zero objects" failures opaque.
@@ -354,15 +364,15 @@ def import_file(path):
         except Exception as e:
             raise RuntimeError('DXF importer module could not be loaded: %s' % e) from e
         try:
-            _, dxf_stats, _, _ = importDXF._import_dxf_file(path, doc_name=_doc().Name)
+            _, dxf_stats, _, _ = importDXF._import_dxf_file(path, doc_name=doc_name)
         except Exception as e:
             raise RuntimeError('DXF import failed: %s' % e) from e
     else:                                  # FreeCAD's registered importers (IFC, SVG, OBJ, DAE, glTF, CSG, inp ...)
         if low.endswith('.ifc'):
             from .bridge import _ifc_defaults; _ifc_defaults()
-        _registered(App.getImportType, path).insert(path, _doc().Name)
-    _doc().recompute()
-    created = [o.Name for o in _doc().Objects if o.Name not in before]
+        _registered(App.getImportType, path).insert(path, doc_name)
+    d.recompute()
+    created = [o.Name for o in d.Objects if o.Name not in before]
     if low.endswith('.dxf') and not created:
         if isinstance(dxf_stats, dict):
             entities = dxf_stats.get('entityCounts') or {}
@@ -412,9 +422,16 @@ def _with_type(path):
     providers may hand over "document:1234" or "model" without the .step / .stl the importers are chosen by."""
     import os, shutil, zipfile
     ext = os.path.splitext(path)[1].lstrip('.').lower()
-    if ext and (App.getImportType(ext) or ext in ('step', 'stp', 'iges', 'igs', 'stl', 'brep', 'brp', 'fcstd', 'dxf')): return path
     with open(path, 'rb') as fh: head = fh.read(4096)
     size = os.path.getsize(path); text = head.decode('latin-1')
+    # Android providers sometimes preserve a misleading .txt suffix (for example
+    # "part.dxf.txt"). Detect ASCII DXF content before trusting that text extension.
+    probe = head.lstrip(b'\\xef\\xbb\\xbf \\t\\r\\n')
+    if ext in ('', 'txt') and probe.startswith(b'0') and b'SECTION' in probe[:512].upper():
+        typed = path + '.dxf'
+        shutil.copyfile(path, typed)
+        return typed
+    if ext and (App.getImportType(ext) or ext in ('step', 'stp', 'iges', 'igs', 'stl', 'brep', 'brp', 'fcstd', 'dxf')): return path
     kind = None
     if text.startswith('ISO-10303-21'): kind = 'ifc' if 'IFC' in text.upper().split('FILE_SCHEMA', 1)[-1][:200] else 'step'
     elif len(text) > 72 and text[72] == 'S' and text[73:80].strip().isdigit(): kind = 'iges'
