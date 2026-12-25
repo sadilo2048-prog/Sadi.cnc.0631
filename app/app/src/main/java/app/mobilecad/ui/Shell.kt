@@ -140,6 +140,7 @@ fun Shell(app: AppState) {
                 app.step("Edit ${r.names[1]}", { setProperty(r.names[0], r.names[1], keep.absolutePath) }) { app.edit?.let { app.reloadProps(it) } } }
             "merge" -> { app.busy = tr("Importing %1…", f.name); app.step("Merge ${f.name}", { call("merge_project", mapOf("path" to f.absolutePath)) }) { app.busy = null } }
             "import" -> app.importFile(f)
+            "convert_source" -> app.startConversion(f)
             "sheetimport" -> app.step("Import ${f.name}", { call("sheet_import", mapOf("name" to r.names.firstOrNull(), "path" to f.absolutePath)) })
             "macro" -> app.step("Macro ${f.name}", { call("run_macro", mapOf("path" to f.absolutePath)) })
             "tdimage" -> { val keep = File(ctx.filesDir, "images").apply { mkdirs() }.let { File(it, f.name) }; f.copyTo(keep, overwrite = true)
@@ -152,6 +153,42 @@ fun Shell(app: AppState) {
         val f = cacheFile(uri, r.suggested)
         when (r.kind) {
             "panelsave" -> { f.delete(); GuiCommands.panelFile(app, f.absolutePath) { if (f.exists()) { writeBack(uri, f); app.message = tr("Saved %1", f.name) } } }
+            "convert_save" -> {
+                val source = app.conversionSource
+                val ext = r.names.firstOrNull()
+                if (source == null || ext == null) app.message = "فایل ورودی یا فرمت خروجی مشخص نیست."
+                else {
+                    val output = File(ctx.cacheDir, "sadi-convert-\${System.currentTimeMillis()}.$ext")
+                    app.busy = "Converting CAD file…"
+                    app.eng({ call("convert_file", mapOf("path" to source.absolutePath, "output_path" to output.absolutePath)) as org.json.JSONObject }) { result ->
+                        app.busy = null
+                        runCatching { writeBack(uri, output) }.onSuccess {
+                            val warnings = result.optJSONArray("warnings")
+                            val warningText = if (warnings == null || warnings.length() == 0) "بدون هشدار ثبت‌شده" else
+                                (0 until warnings.length()).joinToString("\n") { "• " + warnings.optString(it) }
+                            app.info = "گزارش تبدیل" to buildString {
+                                appendLine("فرمت ورودی: \${result.optString("source_format")}")
+                                appendLine("فرمت خروجی: \${result.optString("output_format")}")
+                                appendLine("آبجکت‌های ورودی: \${result.optInt("source_objects")}")
+                                appendLine("آبجکت‌های اعتبارسنجی‌شده: \${result.optInt("validated_objects")}")
+                                appendLine("حجم خروجی: \${result.optLong("output_bytes")} بایت")
+                                appendLine("اعتبارسنجی: \${result.optString("validation")}")
+                                appendLine("هشدارها: $warningText")
+                                appendLine(result.optString("note"))
+                                appendLine("فایل اصلی تغییر نکرده است.")
+                            }
+                            app.diagnostics.record(app.mobilecad.freecad.DiagnosticFinding(
+                                code = "CONVERT-SUCCESS-001", category = "CAD/CAM converter", severity = "info",
+                                status = "confirmed", timestamp = System.currentTimeMillis(), location = "File ▸ Convert",
+                                operation = "Convert \${source.name} to .$ext", message = "Output passed importer validation.",
+                                technicalDetails = result.toString(), suggestedAction = "Review units, dimensions, layers and topology before using the converted file."
+                            ))
+                            app.message = "تبدیل انجام شد"
+                        }.onFailure { app.message = "خطا در ذخیره خروجی: \${it.message}" }
+                        app.conversionSource = null
+                    }
+                }
+            }
             "diagnosticspdf" -> runCatching {
                 writeDiagnosticPdf(app.diagnostics.fullReport(ctx), f)
                 writeBack(uri, f)
