@@ -431,7 +431,7 @@ class AppState(private val ctx: Context) {
     /** Runs [block] on the engine thread, then [then] on the main thread; errors become a user message. */
     fun <T> eng(block: Engine.() -> T, then: (T) -> Unit = {}) = scope.launch {
         try { then(withContext(engine.dispatcher) { engine.block() }) }
-        catch (e: Throwable) { busy = null; message = (e.message ?: e.toString()).lineSequence().first(); Log.e("AppState", "engine", e) }
+        catch (e: Throwable) { busy = null; info = tr("Error") to (e.message?.takeIf { it.isNotBlank() } ?: e.toString()); Log.e("AppState", "engine", e) }
     }
 
     /** What a long engine job is doing (opening / importing a file, drawing a large model), shown over the 3D view as
