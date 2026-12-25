@@ -158,7 +158,7 @@ fun Shell(app: AppState) {
                 val ext = r.names.firstOrNull()
                 if (source == null || ext == null) app.message = "فایل ورودی یا فرمت خروجی مشخص نیست."
                 else {
-                    val output = File(ctx.cacheDir, "sadi-convert-\${System.currentTimeMillis()}.$ext")
+                    val output = File(ctx.cacheDir, "sadi-convert-${System.currentTimeMillis()}.$ext")
                     app.busy = "Converting CAD file…"
                     app.eng({ call("convert_file", mapOf("path" to source.absolutePath, "output_path" to output.absolutePath)) as org.json.JSONObject }) { result ->
                         app.busy = null
@@ -167,12 +167,12 @@ fun Shell(app: AppState) {
                             val warningText = if (warnings == null || warnings.length() == 0) "بدون هشدار ثبت‌شده" else
                                 (0 until warnings.length()).joinToString("\n") { "• " + warnings.optString(it) }
                             app.info = "گزارش تبدیل" to buildString {
-                                appendLine("فرمت ورودی: \${result.optString("source_format")}")
-                                appendLine("فرمت خروجی: \${result.optString("output_format")}")
-                                appendLine("آبجکت‌های ورودی: \${result.optInt("source_objects")}")
-                                appendLine("آبجکت‌های اعتبارسنجی‌شده: \${result.optInt("validated_objects")}")
-                                appendLine("حجم خروجی: \${result.optLong("output_bytes")} بایت")
-                                appendLine("اعتبارسنجی: \${result.optString("validation")}")
+                                appendLine("فرمت ورودی: ${result.optString("source_format")}")
+                                appendLine("فرمت خروجی: ${result.optString("output_format")}")
+                                appendLine("آبجکت‌های ورودی: ${result.optInt("source_objects")}")
+                                appendLine("آبجکت‌های اعتبارسنجی‌شده: ${result.optInt("validated_objects")}")
+                                appendLine("حجم خروجی: ${result.optLong("output_bytes")} بایت")
+                                appendLine("اعتبارسنجی: ${result.optString("validation")}")
                                 appendLine("هشدارها: $warningText")
                                 appendLine(result.optString("note"))
                                 appendLine("فایل اصلی تغییر نکرده است.")
@@ -180,11 +180,11 @@ fun Shell(app: AppState) {
                             app.diagnostics.record(app.mobilecad.freecad.DiagnosticFinding(
                                 code = "CONVERT-SUCCESS-001", category = "CAD/CAM converter", severity = "info",
                                 status = "confirmed", timestamp = System.currentTimeMillis(), location = "File ▸ Convert",
-                                operation = "Convert \${source.name} to .$ext", message = "Output passed importer validation.",
+                                operation = "Convert ${source.name} to .$ext", message = "Output passed importer validation.",
                                 technicalDetails = result.toString(), suggestedAction = "Review units, dimensions, layers and topology before using the converted file."
                             ))
                             app.message = "تبدیل انجام شد"
-                        }.onFailure { app.message = "خطا در ذخیره خروجی: \${it.message}" }
+                        }.onFailure { app.message = "خطا در ذخیره خروجی: ${it.message}" }
                         app.conversionSource = null
                     }
                 }
@@ -193,7 +193,7 @@ fun Shell(app: AppState) {
                 writeDiagnosticPdf(app.diagnostics.fullReport(ctx), f)
                 writeBack(uri, f)
             }.onSuccess { app.message = "گزارش PDF ذخیره شد" }
-                .onFailure { app.message = "خطا در ساخت PDF: \${it.message}" }
+                .onFailure { app.message = "خطا در ساخت PDF: ${it.message}" }
             "save" -> saveTo(uri)
             "savecopy" -> app.eng({ call("save_copy", mapOf("path" to f.absolutePath)) }) { writeBack(uri, f); app.message = tr("Saved a copy") }
             "export" -> app.eng({ call("export_file", mapOf("names" to r.names, "path" to f.absolutePath)) }) { writeBack(uri, f); app.message = tr("Exported %1", f.name) }
