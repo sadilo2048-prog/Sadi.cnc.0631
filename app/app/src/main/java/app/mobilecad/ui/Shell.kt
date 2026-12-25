@@ -331,7 +331,7 @@ fun Shell(app: AppState) {
                     Text("حالت آموزشی", fontWeight = FontWeight.SemiBold)
                     Text("هنگام انتخاب ابزارهای پشتیبانی‌شده، توضیح کاربرد و روش استفاده نمایش داده می‌شود.", fontSize = 12.sp, color = OS.Steel)
                 }
-                Switch(checked = app.educationMode, onCheckedChange = app::setEducationMode)
+                Switch(checked = app.educationMode, onCheckedChange = app::persistEducationMode)
             } },
             confirmButton = { TextButton({ app.settingsDialog = false }) { Text("بستن") } })
         if (stage && app.inputHelp) InputHelpDialog(app)
@@ -359,7 +359,7 @@ fun Shell(app: AppState) {
         if (stage) app.educationPrompt?.let { tip ->
             EducationCard(tip, onDismiss = { app.educationPrompt = null },
                 onContinue = { app.confirmEducationalCommand() },
-                onDisable = { app.setEducationMode(false) },
+                onDisable = { app.persistEducationMode(false) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp))
         }
         if (stage) app.info?.let { (t, body) -> AppDialog(onDismissRequest = { app.info = null }, title = { Text(t) },
