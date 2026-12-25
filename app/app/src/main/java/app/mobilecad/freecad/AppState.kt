@@ -475,8 +475,20 @@ class AppState(private val ctx: Context) {
 
     /** Runs [block] on the engine thread, then [then] on the main thread; errors become a user message. */
     fun <T> eng(block: Engine.() -> T, then: (T) -> Unit = {}) = scope.launch {
-        try { then(withContext(engine.dispatcher) { engine.block() }) }
-        catch (e: Throwable) {
+        val startedAt = System.currentTimeMillis()
+        try {
+            val result = withContext(engine.dispatcher) { engine.block() }
+            val elapsed = System.currentTimeMillis() - startedAt
+            if (elapsed >= 1500L) diagnostics.record(DiagnosticFinding(
+                code = "PERF-SLOW-ENGINE-001", category = "Performance / engine bridge",
+                severity = "warning", status = "confirmed", timestamp = System.currentTimeMillis(),
+                location = "AppState.eng", operation = "Engine request",
+                message = "Engine request took ${elapsed} ms.",
+                probableCause = "The request was slow; the specific cause is not yet determined.",
+                suggestedAction = "Repeat with a smaller model and compare the timing; include this report if the delay persists."
+            ))
+            then(result)
+        } catch (e: Throwable) {
             busy = null
             diagnostics.recordEngineFailure(e)
             info = tr("Error") to (e.message?.takeIf { it.isNotBlank() } ?: e.toString())
