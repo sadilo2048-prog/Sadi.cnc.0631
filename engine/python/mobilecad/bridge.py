@@ -33,6 +33,15 @@ def _doc():
     d = App.ActiveDocument
     if d is None:
         d = App.newDocument('Unnamed')
+    name = getattr(d, 'Name', None)
+    if not isinstance(name, str) or not name:
+        docs = App.listDocuments()
+        d = next(iter(docs.values())) if docs else App.newDocument('Unnamed')
+        name = getattr(d, 'Name', None)
+    if not isinstance(name, str) or not name:
+        raise RuntimeError('No valid FreeCAD document is available.')
+    # FreeCAD's importers resolve the target by name; make the selected document explicit.
+    App.setActiveDocument(name)
     return d
 
 # ------------------------------------------------------------------ documents
