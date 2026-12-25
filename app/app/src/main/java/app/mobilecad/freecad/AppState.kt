@@ -161,13 +161,13 @@ class AppState(private val ctx: Context) {
     fun selStep(d: Int) { val p = selPos + d; if (p !in selHistory.indices) return; selPos = p; selection.clear(); selection.addAll(selHistory[p]); viewport?.sync() }
     /** Read-only report dialog (Part_ShapeInfo / Part_CheckGeometry ...). */
     var info by mutableStateOf<Pair<String, String>?>(null)
-    fun showDiagnostics() { info = tr("Diagnostics report") to diagnostics.fullReport(ctx) }
+    fun showDiagnostics() { info = "گزارش عیب‌یابی" to diagnostics.shortReport(ctx) }
     /** Open task panel / dialog of a FreeCAD Python command (mobilecad.taskpanel form JSON), see [GuiCommands]. */
     var taskPanel by mutableStateOf<org.json.JSONObject?>(null)
     /** File chooser request served by the Shell's Storage Access Framework launchers.  [kind]: "open", "merge", "import",
      *  "macro" (pick an existing file) or "save", "savecopy", "export", "screenshot", "pdf", "graph" (create one). */
     class FileRequest(val kind: String, val names: List<String> = emptyList(), val suggested: String = "") {
-        val create get() = kind.startsWith("robotexport") || kind in setOf("save", "savecopy", "export", "screenshot", "pdf", "graph", "pagepdf", "pagesvg", "pagedxf", "sheetexport", "panelsave")
+        val create get() = kind.startsWith("robotexport") || kind in setOf("save", "savecopy", "export", "screenshot", "pdf", "graph", "pagepdf", "pagesvg", "pagedxf", "sheetexport", "panelsave", "diagnosticspdf")
     }
     /** Where the document was last saved/opened (Std_Save writes there without asking). */
     var docUri: String? = null
