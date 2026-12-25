@@ -32,7 +32,7 @@ fun writeDiagnosticPdf(report: String, target: File) {
             val page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageNumber + 1).create())
             page.canvas.save()
             page.canvas.translate(margin.toFloat(), margin.toFloat())
-            page.canvas.clipRect(0, pageNumber * contentHeight, contentWidth, (pageNumber + 1) * contentHeight)
+            page.canvas.clipRect(0f, (pageNumber * contentHeight).toFloat(), contentWidth.toFloat(), ((pageNumber + 1) * contentHeight).toFloat())
             page.canvas.translate(0f, -(pageNumber * contentHeight).toFloat())
             layout.draw(page.canvas)
             page.canvas.restore()
