@@ -29,6 +29,7 @@ object MainMenu {
     const val INPUT_LANGUAGE = "Sadi_Language"
     const val HANDBOOK = "Sadi_Handbook"
     const val DIAGNOSTICS = "Sadi_Diagnostics"
+    const val SETTINGS = "Sadi_Settings"
 
     val bar: List<MenuNode.Sub> = listOf(
         sub("File", "Std_New", "Std_Open", "Std_RecentFiles", "-", "Std_Save", "Std_SaveAs", "Std_SaveCopy", "Std_SaveAll", "Std_Revert", "-",
@@ -58,7 +59,7 @@ object MainMenu {
         sub("Macro", "Std_DlgMacroExecute", "-", "Std_DlgMacroExecuteDirect"),
         // FreeCAD's documentation and community; not its bug tracker / developer handbook, which are for FreeCAD itself
         sub("Help", "Std_FreeCADUserHub", "Std_FreeCADForum", "Std_PythonHelp", "-",
-            "Std_FreeCADWebsite", "Std_FreeCADDonation", "Std_OnlineHelp", "Std_OnlineHelpWebsite", "-", INPUT_HELP, INPUT_LANGUAGE, HANDBOOK, DIAGNOSTICS, "Std_About"),
+            "Std_FreeCADWebsite", "Std_FreeCADDonation", "Std_OnlineHelp", "Std_OnlineHelpWebsite", "-", INPUT_HELP, INPUT_LANGUAGE, HANDBOOK, DIAGNOSTICS, SETTINGS, "Std_About"),
     )
 
     /** Every command id the menu shows (for the reachability check). */
@@ -81,6 +82,7 @@ fun MainMenuDropdown(app: AppState, expanded: Boolean, onDismiss: () -> Unit) {
                 else if (n.id == MainMenu.INPUT_LANGUAGE) DropdownMenuItem({ Text("زبان برنامه", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.languageDialog = true })
                 else if (n.id == MainMenu.HANDBOOK) DropdownMenuItem({ Text("دفترچه آموزش", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.handbook = true })
                 else if (n.id == MainMenu.DIAGNOSTICS) DropdownMenuItem({ Text("گزارش عیب‌یابی", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.showDiagnostics() })
+                else if (n.id == MainMenu.SETTINGS) DropdownMenuItem({ Text("تنظیمات", fontSize = 14.sp) }, { path = emptyList(); onDismiss(); app.settingsDialog = true })
                 else if (n.id !in StdCommands.notApplicable) {
                     val c = app.catalog.cmd(n.id); val ok = MobileCommands.available(n.id)
                     // the desktop shows each command's shortcut beside it
