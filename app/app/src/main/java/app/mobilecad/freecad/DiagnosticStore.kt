@@ -117,6 +117,6 @@ class DiagnosticStore(private val capacity: Int = 100) {
     }
 
     private fun redact(value: String): String = value
-        .replace(Regex("(?i)(token|password|secret|api[_-]?key)(\\s*[:=]\\s*)[^\\s,;]+"), "$1$2[REDACTED]")
+        .replace(Regex("(?i)(token|password|secret|api[_-]?key)(\\s*[:=]\\s*)[^\\s,;]+"), "\$1\$2[REDACTED]")
         .replace(Regex("(?i)bearer\\s+[A-Za-z0-9._~+/-]+=*"), "Bearer [REDACTED]")
 }
